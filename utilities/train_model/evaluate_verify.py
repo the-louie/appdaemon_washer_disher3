@@ -71,8 +71,9 @@ def run_evaluation(model: Any, X: pd.DataFrame, y_true: pd.Series) -> None:
     accuracy = accuracy_score(y_true, y_pred)
     print(f"Verification accuracy: {accuracy:.2%}")
     cm = confusion_matrix(y_true, y_pred, labels=LABELS)
-    print("Confusion matrix (rows=true, cols=predicted), order: fast, deep_clean, eco:")
-    print(cm)
+    cm_df = pd.DataFrame(cm, index=LABELS, columns=LABELS)
+    print("Confusion matrix (rows=true, cols=predicted):")
+    print(cm_df.to_string())
     print()
     print(classification_report(y_true, y_pred, labels=LABELS))
 
