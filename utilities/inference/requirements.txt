@@ -1,0 +1,4 @@
+# Phase 3 inference. Model is a scikit-learn artifact; joblib loads it.
+pandas>=2.0.0
+joblib>=1.3.0
+scikit-learn>=1.3.0
