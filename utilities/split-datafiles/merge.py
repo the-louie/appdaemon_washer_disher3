@@ -40,9 +40,10 @@ def load_and_merge_data(data_directory=None):
     master_df = pd.concat(df_list, ignore_index=True)
     master_df = master_df.sort_values(by="timestamp").reset_index(drop=True)
 
-    # Ensure dtypes
+    # Ensure dtypes; treat missing power as zero so run_detection and features do not see NaN.
     master_df["timestamp"] = pd.to_datetime(master_df["timestamp"])
     master_df["power_usage"] = pd.to_numeric(master_df["power_usage"], errors="coerce").astype("float64")
+    master_df["power_usage"] = master_df["power_usage"].fillna(0.0)
 
     _sanity_checks(master_df, files)
     return master_df

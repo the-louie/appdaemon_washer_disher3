@@ -19,7 +19,7 @@ def predict_finish_time(
     """
     Predict program label from live_features, look up duration, compute estimated_finish = run_start_time + duration.
     Returns (predicted_label, estimated_finish). Uses DEFAULT_DURATION_MINUTES and logs when label is unknown.
-    Timestamps are timezone-naive, consistent with the rest of the pipeline.
+    Timestamps are timezone-naive (system local); estimated_finish is suitable for local display and notifications.
     """
     pred = model.predict(live_features)
     predicted_label = str(pred[0]) if pred.size else "unknown"

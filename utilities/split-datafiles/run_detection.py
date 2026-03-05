@@ -21,6 +21,7 @@ def extract_run_boundaries(master_df, standby_threshold, gap_minutes):
 
     active_df = active_df.sort_values("timestamp").reset_index(drop=True)
     active_df["time_diff"] = active_df["timestamp"].diff()
+    # Elapsed time between rows; comparison is DST-safe (no wall-clock ambiguity).
     gap_timedelta = pd.Timedelta(minutes=gap_minutes)
     active_df["is_new_run"] = active_df["time_diff"] > gap_timedelta
     # First row starts run 1

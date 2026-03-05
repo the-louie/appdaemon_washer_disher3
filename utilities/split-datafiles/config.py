@@ -10,6 +10,7 @@ DATA_DIRECTORY = (_base / ".." / ".." / "data").resolve()
 OUTPUT_DIRECTORY = (_base / ".." / ".." / "processed_runs").resolve()
 
 # Power above this (Watts) is considered "active"; below is standby. Keeps idle dips inside a run.
+# Live app (dishwasher_monitor) must use the same values; see apps/dishwasher_program_monitor defaults.
 STANDBY_THRESHOLD_WATTS = 5.0
 
 # If power stays below standby for longer than this (minutes), the previous run is considered finished.
