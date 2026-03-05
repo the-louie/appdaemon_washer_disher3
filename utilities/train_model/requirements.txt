@@ -1,5 +1,7 @@
 # Phase 2: training and evaluation. Python 3.10+ recommended.
 # Feature CSVs from Phase 1 (pandas); joblib is a dependency of scikit-learn.
+# Pin numpy<2 to avoid incompatibility with NumPy 1.x-built system packages (numexpr, bottleneck, scipy).
+numpy>=1.24.0,<2
 pandas>=2.0.0
 scikit-learn>=1.3.0
 joblib>=1.3.0
