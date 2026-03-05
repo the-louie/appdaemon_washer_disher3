@@ -1,0 +1,2 @@
+# Shell scripts must use LF so bash does not see do\r etc.
+*.sh text eol=lf
