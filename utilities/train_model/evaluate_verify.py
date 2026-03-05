@@ -5,7 +5,7 @@
 # Verification features are from the first 15 minutes of each run; labels are from actual run end.
 # Output: accuracy, confusion matrix, and classification report to stdout.
 
-from pathlib import Path
+import warnings
 from typing import Any, Tuple
 
 try:
@@ -48,14 +48,26 @@ def load_model_and_data() -> Tuple[Any, pd.DataFrame, pd.Series]:
     if verify_df[REQUIRED_COLS].isna().any().any():
         raise ValueError("Verification CSV has NaNs in feature or label columns")
 
-    X = verify_df[FEATURE_COLS].copy()
     y_true = verify_df[LABEL_COL]
+    unexpected = set(y_true) - set(LABELS)
+    if unexpected:
+        raise ValueError(f"Verification CSV contains labels not in {LABELS}: {sorted(unexpected)}")
+
+    X = verify_df[FEATURE_COLS].copy()
     return model, X, y_true
 
 
 def run_evaluation(model: Any, X: pd.DataFrame, y_true: pd.Series) -> None:
     """Predict and print accuracy, confusion matrix, and classification report."""
     y_pred = model.predict(X)
+    unexpected_pred = set(y_pred) - set(LABELS)
+    if unexpected_pred:
+        warnings.warn(
+            f"Model predicted labels not in {LABELS}: {sorted(unexpected_pred)}; "
+            "confusion matrix and report show only expected labels.",
+            UserWarning,
+            stacklevel=2,
+        )
     accuracy = accuracy_score(y_true, y_pred)
     print(f"Verification accuracy: {accuracy:.2%}")
     cm = confusion_matrix(y_true, y_pred, labels=LABELS)
