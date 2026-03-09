@@ -1,0 +1,12 @@
+# Example AppDaemon apps.yaml block for i1_powerlogger.
+# Copy into your AppDaemon apps.yaml (e.g. /conf/apps.yaml).
+
+disher:
+  module: i1_powerlogger
+  class: PowerLogger
+  entity_id: sensor.diskmaskin_electric_consumption_w_2
+  log_dir: /conf/logs
+  # Optional (defaults shown):
+  # threshold_watts: 1.0
+  # below_threshold_minutes: 60
+  # state_entity_id: sensor.diskmaskin_status
