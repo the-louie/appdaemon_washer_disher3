@@ -1,0 +1,15 @@
+# NOT named requirements.txt on purpose. The AppDaemon container scans /conf
+# RECURSIVELY for requirements.txt and pip-installs every one it finds, so a
+# file with that name here is installed into the running automation host at
+# every restart -- and scikit-learn/pyarrow have no musl wheels, so on the
+# Alpine-based image pip falls back to a source build and fails for want of a
+# compiler. That cost ~75 seconds of every restart and buried real errors under
+# forty lines of traceback (H-23).
+#
+# These are OFFLINE tooling dependencies. Install them where the pipeline runs:
+#     pip install -r requirements-dev.txt
+
+# Python 3.10+ recommended. Phase 1 uses only pandas and pyarrow (Parquet read, CSV write).
+# Version constraints aligned with utilities/split-datafiles/requirements.txt.
+pandas>=2.0.0
+pyarrow>=14.0.0

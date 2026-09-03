@@ -13,7 +13,7 @@ Loads per-run Parquet files from `data/train` and `data/verify`, assigns a label
 - `pandas` (2.0+)
 - `pyarrow` (14.0+)
 
-See `requirements.txt`. No scikit-learn or joblib in Phase 1.
+See `requirements-dev.txt`. No scikit-learn or joblib in Phase 1.
 
 ## Running
 

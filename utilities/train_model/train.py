@@ -12,7 +12,7 @@ try:
     from sklearn.metrics import accuracy_score, classification_report
 except ImportError as e:
     raise SystemExit(
-        f"Missing dependency: {e}. Install with: pip install -r utilities/train_model/requirements.txt"
+        f"Missing dependency: {e}. Install with: pip install -r utilities/train_model/requirements-dev.txt"
     ) from e
 
 from config import MODEL_FILENAME, MODELS_DIRECTORY, TRAIN_FEATURES_CSV, VERIFY_FEATURES_CSV

@@ -1,0 +1,18 @@
+# NOT named requirements.txt on purpose. The AppDaemon container scans /conf
+# RECURSIVELY for requirements.txt and pip-installs every one it finds, so a
+# file with that name here is installed into the running automation host at
+# every restart -- and scikit-learn/pyarrow have no musl wheels, so on the
+# Alpine-based image pip falls back to a source build and fails for want of a
+# compiler. That cost ~75 seconds of every restart and buried real errors under
+# forty lines of traceback (H-23).
+#
+# These are OFFLINE tooling dependencies. Install them where the pipeline runs:
+#     pip install -r requirements-dev.txt
+
+# Phase 2: training and evaluation. Python 3.10+ recommended.
+# Feature CSVs from Phase 1 (pandas); joblib is a dependency of scikit-learn.
+# Pin numpy<2 to avoid incompatibility with NumPy 1.x-built system packages (numexpr, bottleneck, scipy).
+numpy>=1.24.0,<2
+pandas>=2.0.0
+scikit-learn>=1.3.0
+joblib>=1.3.0

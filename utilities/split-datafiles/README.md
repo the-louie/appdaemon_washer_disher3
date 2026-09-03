@@ -14,7 +14,7 @@ Use a virtual environment and install:
 - `pandas` (2.0+)
 - `pyarrow` (14.0+)
 
-See `requirements.txt` for version constraints. Python 3.10+ is recommended.
+See `requirements-dev.txt` for version constraints. Python 3.10+ is recommended.
 
 ## Running
 
