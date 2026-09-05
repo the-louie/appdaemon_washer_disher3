@@ -4,6 +4,8 @@
 import argparse
 import logging
 import sys
+
+logger = logging.getLogger(__name__)
 from pathlib import Path
 
 # Ensure script directory is on path when run from project root
@@ -42,13 +44,13 @@ def main():
 
     master_df = load_and_merge_data(source_dir)
     if master_df.empty:
-        logging.warning("No dishwasher data found in %s", source_dir)
+        logger.warning("No dishwasher data found in %s", source_dir)
         return
     run_boundaries = extract_run_boundaries(
         master_df, standby_threshold=STANDBY_THRESHOLD_WATTS, gap_minutes=GAP_MINUTES
     )
     if run_boundaries.empty:
-        logging.warning("No runs detected (threshold=%.1f W, gap=%d min).", STANDBY_THRESHOLD_WATTS, GAP_MINUTES)
+        logger.warning("No runs detected (threshold=%.1f W, gap=%d min).", STANDBY_THRESHOLD_WATTS, GAP_MINUTES)
         return
     save_runs_to_parquet(master_df, run_boundaries, target_dir)
 

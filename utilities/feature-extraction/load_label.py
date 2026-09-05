@@ -2,7 +2,7 @@
 # Load single-run Parquet and assign label from total duration (configurable thresholds).
 
 from pathlib import Path
-from typing import Optional, Tuple, Union
+from typing import Optional, Tuple
 
 import pandas as pd
 
@@ -11,7 +11,7 @@ COL_TIMESTAMP = "timestamp"
 COL_POWER = "power_usage"
 
 
-def load_parquet(path: Union[Path, str]) -> pd.DataFrame:
+def load_parquet(path: Path | str) -> pd.DataFrame:
     """
     Load one Parquet file. Returns DataFrame with timestamp and power_usage, or empty DataFrame on error.
     Does not abort the batch; callers should skip empty results.
