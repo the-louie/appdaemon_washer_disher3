@@ -12,6 +12,8 @@ Settings: see `config.yaml.example`. In `data_dir` it writes
 
 The files show when somebody is at home. Keep them out of public places.
 
+`first_half_hour.py` tells the programme from when the water is heated in the first 30 minutes. No app uses it yet.
+
 `tag_runs.py` does the tagging and also runs alone: `python3 tag_runs.py ../../data/raw > ../../data/run_tags.csv`
 
 | Line in the log | Meaning |
