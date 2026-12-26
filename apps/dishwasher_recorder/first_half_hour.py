@@ -30,7 +30,7 @@ def heating(readings: list, start: dt.datetime, gaps=()) -> str:
     Empty, so "don't know", when readings may be missing (`gaps` as from tag_runs.read_gaps), or when the
     power was off for a while before the first heating: then `start` is a blip and not the start of the run.
     """
-    if any(a < start + dt.timedelta(minutes=LOOK_MIN) and b > start for a, b in gaps):
+    if any(a < start + dt.timedelta(minutes=LOOK_MIN) and b >= start for a, b in gaps):
         return ""
     out, i, watts, off = "", 0, 0.0, 0.0
     for step in range(int(LOOK_MIN / STEP_MIN)):

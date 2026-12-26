@@ -52,14 +52,26 @@ class DishwasherRecorder(hass.Hass):
         self.folder.mkdir(parents=True, exist_ok=True)
         self.tags = self.folder / "run_tags.csv"
         self.power = None  # the last saved reading, None when the next one comes after a gap
-        self.said_away = None
+        self.missed = False  # a reading was lost and no GAP line says so yet
         self.write_failed = self.tag_failed = False
+        self.said = {}
         self.unfinished = True  # a run may have been going on at the restart
         self.write(GAP)  # also when the plug is away just now: we don't know what we missed
         self.on_power(self.entity, "state", None, self.get_state(self.entity), {})
         self.listen_state(self.on_power, self.entity)
         self.run_every(self.look, "now+10", LOOK_EVERY_S)
         self.log(f"[REC001] recording {self.entity} to {self.folder}")
+
+    def say(self, code, text, level):
+        """At most once an hour for each code, so that something that comes and goes doesn't fill the log."""
+        now = self.get_now()
+        if code not in self.said or (now - self.said[code]).total_seconds() >= LOG_AGAIN_S:
+            self.said[code] = now
+            self.log(f"[{code}] {text}", level=level)
+
+    def write_gap(self):
+        self.missed = not self.write(GAP)
+        return not self.missed
 
     def write(self, text):
         now = self.get_now()
@@ -75,7 +87,7 @@ class DishwasherRecorder(hass.Hass):
             return True
         except OSError as err:
             if not self.write_failed:  # once, not at every reading
-                self.log(f"[REC002] can't write the reading: {err}", level="ERROR")
+                self.say("REC002", f"can't write the reading: {err}", "ERROR")
             self.write_failed = True
             return False
 
@@ -83,36 +95,42 @@ class DishwasherRecorder(hass.Hass):
         power = watts(new)
         if power is None:
             if self.power is not None:
-                self.write(GAP)
-                now = self.get_now()
-                if self.said_away is None or (now - self.said_away).total_seconds() >= LOG_AGAIN_S:
-                    self.said_away = now
-                    self.log(f"[REC003] no reading from {self.entity}: {new}", level="WARNING")
+                self.write_gap()
+            self.say("REC003", f"no reading from {self.entity}: {new}", "WARNING")
             self.power = None
             return
+        power = round(power, 3) + 0.0  # so that it is read back: no -0.0 and no 1e-05
         if power == self.power:
             return
-        if self.power is None:  # just started, or readings are missing
-            self.write(GAP)
-        power = round(power, 3) + 0.0  # so that it is read back: no -0.0 and no 1e-05
+        if power > tag_runs.ON_W:
+            self.unfinished = True
+        if self.power is None and not self.write_gap():  # just started, or readings are missing
+            return
         before = power if self.power is None else self.power
         saved = self.write(f"state: {'active' if power > tag_runs.ON_W else 'idle'} power: {before} -> {power}")
         self.power = power if saved else None
-        if power > tag_runs.ON_W:
-            self.unfinished = True
+        self.missed = not saved
 
     def look(self, kwargs):
         """Tag the runs that have been over for long enough."""
         if not self.unfinished:
             return
+        if self.missed:  # say so before anything is tagged, the machine may be off and silent by now
+            if not self.write_gap():
+                return
+            self.on_power(self.entity, "state", None, self.get_state(self.entity), {})
         if self.power is not None:
             self.write(ALIVE)
         try:
             done = self.tagged_until()
             since = done.date() if done else None
-            runs = tag_runs.tag(tag_runs.read(self.folder, since), tag_runs.read_gaps(self.folder, since))
+            readings = tag_runs.read(self.folder, since)
+            runs = tag_runs.tag(readings, tag_runs.read_gaps(self.folder, since))
             new = [r for r in runs if done is None or dt.datetime.fromisoformat(r["end"]) > done]
-            over = self.get_now().astimezone(dt.UTC) - dt.timedelta(minutes=tag_runs.PAUSE_MIN)
+            # The power was on when we last heard: a later reading can still belong to the same run.
+            on = bool(readings) and readings[-1][1] > tag_runs.ON_W
+            wait = tag_runs.SILENT_S if on else tag_runs.PAUSE_MIN * 60
+            over = self.get_now().astimezone(dt.UTC) - dt.timedelta(seconds=wait)
             finished = [r for r in new if dt.datetime.fromisoformat(r["end"]) <= over]
             self.append(finished)
         except (OSError, ValueError, TypeError, KeyError, csv.Error) as err:  # a file cut off or edited wrong
