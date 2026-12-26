@@ -15,6 +15,8 @@ corrected by hand. Delete the file to have it made again from the day files.
       data_dir: /conf/dishwasher
 """
 import csv
+import io
+import os
 import datetime as dt
 import pathlib
 
@@ -23,6 +25,8 @@ import tag_runs
 
 MAX_W = 10000
 GAP = "---------- GAP -----------"
+ALIVE = "alive"  # during a run: the recorder was here, so nothing is missing up to now
+LOG_AGAIN_S = 3600
 LOOK_EVERY_S = 300
 KEYS = {"power_entity", "data_dir"}
 
@@ -48,8 +52,10 @@ class DishwasherRecorder(hass.Hass):
         self.folder.mkdir(parents=True, exist_ok=True)
         self.tags = self.folder / "run_tags.csv"
         self.power = None  # the last saved reading, None when the next one comes after a gap
+        self.said_away = None
         self.write_failed = self.tag_failed = False
         self.unfinished = True  # a run may have been going on at the restart
+        self.write(GAP)  # also when the plug is away just now: we don't know what we missed
         self.on_power(self.entity, "state", None, self.get_state(self.entity), {})
         self.listen_state(self.on_power, self.entity)
         self.run_every(self.look, "now+10", LOOK_EVERY_S)
@@ -57,9 +63,14 @@ class DishwasherRecorder(hass.Hass):
 
     def write(self, text):
         now = self.get_now()
+        line = f"{now.isoformat(' ', 'seconds')} disher {text}\n".encode()
         try:
-            with open(self.folder / f"disher-{now:%Y%m%d}.log", "a", encoding="utf-8") as f:
-                f.write(f"{now.isoformat(' ', 'seconds')} disher {text}\n")
+            with open(self.folder / f"disher-{now:%Y%m%d}.log", "a+b") as f:
+                if f.seek(0, os.SEEK_END):
+                    f.seek(-1, os.SEEK_END)
+                    if f.read(1) != b"\n":  # the last line was cut off, by a full disk or a crash
+                        line = b"\n" + line
+                f.write(line)
             self.write_failed = False
             return True
         except OSError as err:
@@ -73,13 +84,17 @@ class DishwasherRecorder(hass.Hass):
         if power is None:
             if self.power is not None:
                 self.write(GAP)
-                self.log(f"[REC003] no reading from {self.entity}: {new}", level="WARNING")
+                now = self.get_now()
+                if self.said_away is None or (now - self.said_away).total_seconds() >= LOG_AGAIN_S:
+                    self.said_away = now
+                    self.log(f"[REC003] no reading from {self.entity}: {new}", level="WARNING")
             self.power = None
             return
         if power == self.power:
             return
         if self.power is None:  # just started, or readings are missing
             self.write(GAP)
+        power = round(power, 3) + 0.0  # so that it is read back: no -0.0 and no 1e-05
         before = power if self.power is None else self.power
         saved = self.write(f"state: {'active' if power > tag_runs.ON_W else 'idle'} power: {before} -> {power}")
         self.power = power if saved else None
@@ -90,15 +105,17 @@ class DishwasherRecorder(hass.Hass):
         """Tag the runs that have been over for long enough."""
         if not self.unfinished:
             return
+        if self.power is not None:
+            self.write(ALIVE)
         try:
             done = self.tagged_until()
             since = done.date() if done else None
             runs = tag_runs.tag(tag_runs.read(self.folder, since), tag_runs.read_gaps(self.folder, since))
             new = [r for r in runs if done is None or dt.datetime.fromisoformat(r["end"]) > done]
-            over = self.get_now() - dt.timedelta(minutes=tag_runs.PAUSE_MIN)
+            over = self.get_now().astimezone(dt.UTC) - dt.timedelta(minutes=tag_runs.PAUSE_MIN)
             finished = [r for r in new if dt.datetime.fromisoformat(r["end"]) <= over]
             self.append(finished)
-        except (OSError, ValueError, TypeError, KeyError) as err:  # a file cut off or edited wrong
+        except (OSError, ValueError, TypeError, KeyError, csv.Error) as err:  # a file cut off or edited wrong
             if not self.tag_failed:  # once, not at every look
                 self.log(f"[REC004] can't tag, look at {self.tags}: {err!r}", level="ERROR")
             self.tag_failed = True
@@ -117,11 +134,19 @@ class DishwasherRecorder(hass.Hass):
         return max(ends, default=None)
 
     def append(self, rows):
+        """The whole file is written anew and then put in place, so a full disk leaves the old one as it was."""
         if not rows:
             return
-        new = not self.tags.exists()
-        with open(self.tags, "a", encoding="utf-8", newline="") as f:
-            w = csv.DictWriter(f, tag_runs.FIELDS, lineterminator="\n")
-            if new:
-                w.writeheader()
-            w.writerows(rows)
+        old = self.tags.read_text(encoding="utf-8") if self.tags.exists() else ""
+        out = io.StringIO()
+        w = csv.DictWriter(out, tag_runs.FIELDS, lineterminator="\n")
+        if not old.strip():
+            old = ""
+            w.writeheader()
+        elif not old.endswith("\n"):  # some editors leave it out
+            old += "\n"
+        w.writerows(rows)
+        new = self.tags.with_suffix(".new")
+        with open(new, "w", encoding="utf-8") as f:
+            f.write(old + out.getvalue())
+        os.replace(new, self.tags)

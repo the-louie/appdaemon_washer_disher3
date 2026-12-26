@@ -17,12 +17,14 @@ import sys
 
 TIME = r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:[+-]\d\d:\d\d)?) (\S+) "
 LINE = re.compile(TIME + r"state: \w+ power: \S+ -> (\d+(?:\.\d+)?)$")
-GAP = re.compile(TIME + r"-+ GAP -+$")  # the recorder or the plug was away
+GAP = re.compile(TIME + r"-+ GAP -+$")  # readings are missing since the line before this one
+ANY = re.compile(TIME)
 NAMES = ("Diskmaskinen", "disher")
 FIELDS = ["start", "end", "minutes", "kind", "whole"]
 ON_W, HEAT_W = 5.0, 1000.0
 PAUSE_MIN = 30
-SILENT_S = 1800  # no reading for this long while the power was on: the logger was away
+SILENT_S = 2700  # no reading for this long while the power was on: the plug hangs. 29 min is the longest seen
+SPLIT_MIN = 10  # heating again after so long without power: a new run, or a door left open
 # Minutes from the first to the last power, a wide margin around about 1 h, 2 h and 4 h.
 KINDS = {"short": (45, 90), "normal": (100, 165), "eco": (200, 280)}
 
@@ -38,31 +40,39 @@ def read(folder, since: dt.date | None = None, pattern=LINE) -> list:
             m = pattern.match(line)
             if m and m[2] in NAMES:
                 out.append((dt.datetime.fromisoformat(m[1]), float(m[3]) if pattern is LINE else 0.0))
-    return sorted(out)
+    return sorted(out, key=lambda r: r[0])
 
 
 def read_gaps(folder, since: dt.date | None = None) -> list:
-    """The times when readings may be missing."""
-    return [at for at, _ in read(folder, since, GAP)]
+    """[(from, to)] when readings may be missing: from the line before each GAP to the GAP."""
+    gaps = {at for at, _ in read(folder, since, GAP)}
+    lines = sorted({at for at, _ in read(folder, since, ANY)})
+    return [(lines[i - 1] if i else at, at) for i, at in enumerate(lines) if at in gaps]
 
 
 def runs(readings: list) -> list:
     """[(start, end, highest watts, cut)]. A reading holds until the next one.
 
-    `cut`: the readings stopped while the machine was working, so the real end is unknown.
+    `cut`: it may not be one whole run. The readings stopped while the machine was working, it began
+    when they came back, or it heated again after a long pause (two runs, or the door was open).
     """
-    out = []
+    out, hung, paused = [], False, False
     for i, (at, watts) in enumerate(readings):
         if watts <= ON_W:
             continue
         end = readings[i + 1][0] if i + 1 < len(readings) else None
-        cut = end is None or (end - at).total_seconds() > SILENT_S
-        if cut:
+        stops = end is None or (end - at).total_seconds() >= SILENT_S
+        if stops:
             end = at
-        if out and (at - out[-1][1]).total_seconds() < PAUSE_MIN * 60:
-            out[-1] = (out[-1][0], end, max(out[-1][2], watts), cut)
+        pause = (at - out[-1][1]).total_seconds() if out else None
+        if pause is not None and pause < PAUSE_MIN * 60:
+            start, _, highest, cut = out[-1]
+            paused = paused or pause >= SPLIT_MIN * 60
+            out[-1] = (start, end, max(highest, watts), cut or stops or (paused and watts >= HEAT_W))
         else:
-            out.append((at, end, watts, cut))
+            out.append((at, end, watts, stops or hung))
+            paused = False
+        hung = stops
     return out
 
 
@@ -78,7 +88,7 @@ def tag(readings: list, gaps=()) -> list:
     near = dt.timedelta(minutes=PAUSE_MIN)  # half a run ends just before a gap, or begins just after one
     out = []
     for start, end, highest, cut in runs(readings):
-        whole = not cut and not any(start - near <= g <= end + near for g in gaps)
+        whole = not cut and not any(a < end + near and b > start - near for a, b in gaps)
         minutes = (end - start).total_seconds() / 60
         out.append({"start": start.isoformat(" "), "end": end.isoformat(" "), "minutes": round(minutes, 1),
                     "kind": kind(minutes, highest), "whole": "yes" if whole else "no"})
