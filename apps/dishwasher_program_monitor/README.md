@@ -25,6 +25,7 @@ dishwasher_program_monitor:
 ```
 
 - **power_entity:** Home Assistant entity ID of the dishwasher power sensor (required).
+- **notification_channel:** Optional, default `appliance_alerts`. The Android channel the messages arrive on.
 - **notify_service:** Optional. Service name for notifications (e.g. `notify.mobile_app_phone`). If set, the app calls it with a message containing predicted program and estimated finish time.
 - **standby_threshold_watts:** Power above this (W) is considered "run active". Default 5.0, aligned with offline pipeline.
 - **gap_minutes:** Minutes below threshold before a run is considered finished. Default 15.
@@ -33,7 +34,7 @@ dishwasher_program_monitor:
 
 - **Run start:** Detected when power rises above `standby_threshold_watts`.
 - **Buffer:** First 15 minutes of samples (timestamp, power_usage) from run start; then feature extraction and prediction run once per run.
-- **Output:** Logs "Predicted program: <label>; estimated finish: <timestamp>." If `notify_service` is set, sends one notification per run with the same information. No sensitive data in logs.
+- **Output:** Logs "Predicted program: <label>; estimated finish: <timestamp>." If `notify_service` is set, sends one notification per run with the same information, unless `irisone` says that the phone's owner is away. No sensitive data in logs.
 
 ## Assumptions
 

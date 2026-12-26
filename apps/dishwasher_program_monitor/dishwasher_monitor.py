@@ -4,6 +4,7 @@
 
 import csv
 import sys
+import time
 from pathlib import Path
 
 # Ensure project root is on path so we can import utilities.inference
@@ -11,6 +12,8 @@ _project_root = Path(__file__).resolve().parent.parent.parent
 if str(_project_root) not in sys.path:
     sys.path.insert(0, str(_project_root))
 
+import irisone_bus
+import notification_policy as policy
 import pandas as pd
 from appdaemon.plugins.hass.hassapi import Hass
 
@@ -45,6 +48,7 @@ class DishwasherMonitor(Hass):
 
         self._power_entity = self.args.get("power_entity")
         self._notify_service = self.args.get("notify_service")
+        self._notification_channel = self.args.get("notification_channel", "appliance_alerts")
         self._standby_threshold = float(self.args.get("standby_threshold_watts", DEFAULT_STANDBY_THRESHOLD_WATTS))
         self._gap_minutes = float(self.args.get("gap_minutes", DEFAULT_GAP_MINUTES))
         self._min_active_minutes = float(self.args.get("min_active_minutes", DEFAULT_MIN_ACTIVE_MINUTES))
@@ -153,6 +157,28 @@ class DishwasherMonitor(Hass):
         except OSError as e:
             self.log(f"Actual end log write failed: {e}", level="WARNING")
 
+    def _notify(self, kind, message):
+        """Send to the configured phone, unless its owner is known to be away.
+
+        Every dishwasher message is NON_URGENT. Unknown presence sends.
+        """
+        target = irisone_bus.normalise_target(self._notify_service)
+        in_home, _ = irisone_bus.presence_for_target(
+            self.get_state(irisone_bus.DOMAIN), target, time.time())
+        send, reason = policy.should_notify(policy.NON_URGENT, in_home)
+        try:
+            self.fire_event(irisone_bus.GATE_EVENT, **irisone_bus.gate_event(
+                self.name, kind, target, policy.NON_URGENT, send, reason))
+        except Exception as e:  # the counter is evidence, not a dependency
+            self.log(f"[presence] could not report gate decision: {e}", level="WARNING")
+        if not send:
+            self.log(f"[presence] dropped {self.name}/{kind} to {target}: {reason}")
+            return
+        # A channel of its own: the phone's default channel may be switched off, and
+        # Android then throws the message away without a word.
+        self.call_service(f"notify/{target}", message=message, data={
+            "channel": self._notification_channel, "priority": "high", "ttl": 0})
+
     def _run_prediction(self):
         if not hasattr(self, "_model") or self._model is None or self._run_start_time is None:
             return
@@ -180,19 +206,13 @@ class DishwasherMonitor(Hass):
 
             if self._notify_service:
                 try:
-                    self.call_service(
-                        self._notify_service,
-                        message=f"Dishwasher: program {predicted_label}, finish ~{finish_str}",
-                    )
+                    self._notify("program_predicted", f"Dishwasher: program {predicted_label}, finish ~{finish_str}")
                 except Exception as e:
                     self.log(f"Notify failed: {e}", level="WARNING")
         except Exception as e:
             self.log(f"Prediction failed for this run: {e}", level="ERROR")
             if self._notify_service:
                 try:
-                    self.call_service(
-                        self._notify_service,
-                        message=f"Dishwasher monitor: prediction failed: {e}",
-                    )
+                    self._notify("prediction_failed", f"Dishwasher monitor: prediction failed: {e}")
                 except Exception as notify_err:
                     self.log(f"Failure notify failed: {notify_err}", level="WARNING")
