@@ -157,14 +157,18 @@ class DishwasherMonitor(Hass):
         except OSError as e:
             self.log(f"Actual end log write failed: {e}", level="WARNING")
 
-    def _notify(self, kind, message):
+    def _notify(self, kind: str, message: str) -> None:
         """Send to the configured phone, unless its owner is known to be away.
 
         Every dishwasher message is NON_URGENT. Unknown presence sends.
         """
         target = irisone_bus.normalise_target(self._notify_service)
-        in_home, _ = irisone_bus.presence_for_target(
-            self.get_state(irisone_bus.DOMAIN), target, time.time())
+        try:
+            in_home, _ = irisone_bus.presence_for_target(
+                self.get_state(irisone_bus.DOMAIN), target, time.time())
+        except Exception as e:
+            self.log(f"[presence] lookup failed, sending anyway: {e}", level="WARNING")
+            in_home = None
         send, reason = policy.should_notify(policy.NON_URGENT, in_home)
         try:
             self.fire_event(irisone_bus.GATE_EVENT, **irisone_bus.gate_event(
@@ -183,10 +187,13 @@ class DishwasherMonitor(Hass):
         if not hasattr(self, "_model") or self._model is None or self._run_start_time is None:
             return
 
+        # One try per run, also when it fails: this is called for every power reading.
+        self._predicted_this_run = True
         try:
             live_df = get_live_15_minute_buffer(self._buffer, self._run_start_time, window_minutes=15)
             if live_df.empty:
                 self.log("Buffer empty; skipping prediction.", level="WARNING")
+                self._predicted_this_run = False  # nothing was tried, the next reading may
                 return
 
             features_df = extract_live_features(live_df)
@@ -194,7 +201,6 @@ class DishwasherMonitor(Hass):
                 self._model, features_df, self._run_start_time
             )
 
-            self._predicted_this_run = True
             finish_str = estimated_finish.strftime("%Y-%m-%d %H:%M") if hasattr(estimated_finish, "strftime") else str(estimated_finish)
             self.log(f"Predicted program: {predicted_label}; estimated finish: {finish_str}.")
 
