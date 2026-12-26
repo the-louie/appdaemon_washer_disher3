@@ -70,12 +70,12 @@ class DishwasherMonitor(Hass):
         self.listen_state(self._on_power_change, self._power_entity)
         self.log("Dishwasher program monitor started; listening for run start and 15-min buffer.")
 
-    def _on_power_change(self, entity, attribute, old_state, new_state):
-        if new_state is None or new_state.state in ("unknown", "unavailable"):
+    def _on_power_change(self, entity, attribute, old_state, new_state, kwargs):
+        if new_state is None or new_state in ("unknown", "unavailable"):
             return
 
         try:
-            power = float(new_state.state)
+            power = float(new_state)
         except (TypeError, ValueError):
             return
 
