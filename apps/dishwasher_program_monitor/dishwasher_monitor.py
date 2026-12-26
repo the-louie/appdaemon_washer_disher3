@@ -115,6 +115,8 @@ class DishwasherMonitor(Hass):
             self._first_above_threshold_at = None
             if self._run_start_time is None:
                 self._buffer = []
+            elif not self._predicted_this_run:  # the training keeps the low readings of the first 15 minutes too
+                self._buffer.append((now, power))
 
     def _now_ts(self) -> pd.Timestamp:
         return pd.Timestamp.now()

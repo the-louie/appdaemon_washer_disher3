@@ -4,7 +4,7 @@
 import pandas as pd
 
 # Use same order and names as Phase 2 (utilities/train_model/train.py FEATURE_COLS).
-from config import FEATURE_COLS
+from utilities.inference.config import FEATURE_COLS
 
 COL_POWER = "power_usage"
 

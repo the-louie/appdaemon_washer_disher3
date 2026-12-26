@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pandas as pd
 
-# Allow importing inference modules when run as script
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+# The project root, so that utilities.inference is found when this is run as a script
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from config import FEATURE_COLS
-from features import extract_live_features
+from utilities.inference.config import FEATURE_COLS
+from utilities.inference.features import extract_live_features
 
 
 def test_feature_contract():

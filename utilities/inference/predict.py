@@ -6,7 +6,7 @@ from typing import Any, Tuple
 
 import pandas as pd
 
-from config import DEFAULT_DURATION_MINUTES, PROGRAM_DURATION_MINUTES
+from utilities.inference.config import DEFAULT_DURATION_MINUTES, PROGRAM_DURATION_MINUTES
 
 LOG = logging.getLogger(__name__)
 

@@ -4,6 +4,13 @@ Copyright 2026 the_louie
 
 AppDaemon app that uses live power data to detect run start, buffer the first 15 minutes, predict program and finish time, and optionally notify. Assumes one dishwasher and one power/energy source.
 
+## Status
+
+The app works, but it is not useful yet:
+
+- **The model knows one program.** All 137 runs it was trained on are labelled `fast`, so it always answers `fast`. It needs runs labelled with the program that was chosen.
+- **It can't run in the usual AppDaemon container.** That is Alpine Linux, and scikit-learn has no ready-made package for it (1.10.0, December 2026). The model file needs scikit-learn 1.7.2.
+
 ## Prerequisites
 
 - Security: mTLS and Alpine gateway must be in place before enabling the live stream (see `docs/phase3-live-inference-security.md`).
