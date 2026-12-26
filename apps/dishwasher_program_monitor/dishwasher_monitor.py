@@ -110,7 +110,8 @@ class DishwasherMonitor(Hass):
                     self.log("15-minute buffer ready; running prediction.")
                     self._run_prediction()
         else:
-            self._last_below_threshold = now
+            if self._last_below_threshold is None:  # the pause is counted from its first reading
+                self._last_below_threshold = now
             self._first_above_threshold_at = None
             if self._run_start_time is None:
                 self._buffer = []
