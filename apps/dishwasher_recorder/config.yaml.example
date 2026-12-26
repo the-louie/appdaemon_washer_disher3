@@ -1,0 +1,5 @@
+dishwasher_recorder:
+  module: dishwasher_recorder
+  class: DishwasherRecorder
+  power_entity: sensor.dishwasher_power   # watts, must exist when the app starts
+  data_dir: /conf/dishwasher              # day files and run_tags.csv, about 10 kB a day
