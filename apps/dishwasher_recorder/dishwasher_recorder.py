@@ -56,7 +56,7 @@ class DishwasherRecorder(hass.Hass):
         self.write_failed = self.tag_failed = False
         self.said = {}
         self.unfinished = True  # a run may have been going on at the restart
-        self.write(GAP)  # also when the plug is away just now: we don't know what we missed
+        self.write_gap()  # also when the plug is away just now: we don't know what we missed
         self.on_power(self.entity, "state", None, self.get_state(self.entity), {})
         self.listen_state(self.on_power, self.entity)
         self.run_every(self.look, "now+10", LOOK_EVERY_S)
